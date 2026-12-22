@@ -1,0 +1,25 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "npm": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "automerge": true
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Node.js samples: automerge minor and patch updates of npm dependencies once the required checks pass.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["dependencies", "devDependencies"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "description": "Node.js samples: engines.node sets the runtime version, which needs maintainer review (RFC 0069). Check that the new version is available on every stack.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["engines"],
+      "automerge": false
+    }
+  ]
+}
