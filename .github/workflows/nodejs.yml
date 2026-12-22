@@ -65,6 +65,10 @@ jobs:
           cf update-buildpack nodejs_buildpack -p "$asset" -s "$STACK"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+      # The expected text is a UTF-8 test line the sample page shows. Its
+      # characters take 2 (ü, ß), 3 (こんにちは) and 4 (👋) bytes in UTF-8,
+      # so the check fails if staging, routing or the response encoding
+      # mangles multi-byte characters.
       - name: Push and smoke test
         run: >-
           scripts/cf-push-smoke.sh "nodejs/${{ matrix.sample }}" "${{ matrix.stack }}"
