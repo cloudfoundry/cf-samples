@@ -3,12 +3,41 @@
   "extends": ["config:recommended"],
   "minimumReleaseAge": "3 days",
   "npm": {
+    "minimumReleaseAgePackageManagerSync": true,
     "lockFileMaintenance": {
       "enabled": true,
       "automerge": true
     }
   },
+  "vulnerabilityAlerts": {
+    "automerge": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "kind-deployment's setup-cf action and its `ref` input are pinned to the same commit of main.",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "uses: cloudfoundry/kind-deployment/\\.github/actions/setup-cf@(?<currentDigest>[0-9a-f]{40}) # (?<currentValue>main)",
+        "ref: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>main)"
+      ],
+      "depNameTemplate": "cloudfoundry/kind-deployment",
+      "datasourceTemplate": "github-digest"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "The custom manager above updates kind-deployment, so the github-actions manager leaves it alone.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["cloudfoundry/kind-deployment"],
+      "enabled": false
+    },
+    {
+      "description": "kind-deployment is a cloudfoundry repository whose main often gets new commits within 3 days, so with the release age its pin could never update. These PRs are not automerged.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["cloudfoundry/kind-deployment"],
+      "minimumReleaseAge": null
+    },
     {
       "description": "Node.js samples: automerge minor and patch updates of npm dependencies once the required checks pass.",
       "matchManagers": ["npm"],

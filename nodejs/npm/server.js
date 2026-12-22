@@ -52,7 +52,10 @@ app.get('/', (req, res) => {
 
 if (require.main === module) {
   const port = process.env.PORT || 8080
-  app.listen(port, () => console.log(`Listening on port ${port}`))
+  app.listen(port, (error) => {
+    if (error) throw error
+    console.log(`Listening on port ${port}`)
+  })
 }
 
 module.exports = app

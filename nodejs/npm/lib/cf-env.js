@@ -14,7 +14,7 @@ function appInfo (env = process.env) {
   const app = parseJson(env.VCAP_APPLICATION) || {}
   return {
     name: app.application_name,
-    uris: (app.application_uris || []).join(', '),
+    uris: (app.application_uris || []).join(', ') || undefined,
     space: app.space_name,
     index: env.CF_INSTANCE_INDEX,
     memoryLimit: app.limits?.mem,

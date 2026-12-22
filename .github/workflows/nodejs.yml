@@ -26,8 +26,10 @@ jobs:
       run:
         working-directory: nodejs/${{ matrix.sample }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: nodejs/${{ matrix.sample }}/package.json
       - run: npm ci
@@ -46,10 +48,16 @@ jobs:
           - cflinuxfs4
           - cflinuxfs5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
+      # Pinned to a kind-deployment commit. The action checks out kind-deployment
+      # at `ref`, so both must name the same commit; Renovate updates them together.
       - name: Set up CF on kind-deployment
-        uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@main
+        uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@ba9bcad2c30d4a20f7a0415449c11876eb3320d8 # main
+        with:
+          ref: ba9bcad2c30d4a20f7a0415449c11876eb3320d8 # main
 
       - name: Install latest Node.js buildpack release
         id: buildpack
@@ -70,6 +78,12 @@ jobs:
       # so the check fails if staging, routing or the response encoding
       # mangles multi-byte characters.
       - name: Push and smoke test
+        env:
+          SAMPLE: nodejs/${{ matrix.sample }}
+          STACK: ${{ matrix.stack }}
+          BUILDPACK_VERSION: ${{ steps.buildpack.outputs.version }}
+          # kind-deployment serves app routes with a self-signed certificate.
+          CF_SMOKE_SKIP_SSL_VALIDATION: 'true'
         run: >-
-          scripts/cf-push-smoke.sh "nodejs/${{ matrix.sample }}" "${{ matrix.stack }}"
-          "Grüße · こんにちは · 👋" "${{ steps.buildpack.outputs.version }}"
+          scripts/cf-push-smoke.sh "$SAMPLE" "$STACK"
+          "Grüße · こんにちは · 👋" "$BUILDPACK_VERSION"
