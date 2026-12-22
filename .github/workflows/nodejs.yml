@@ -1,0 +1,71 @@
+name: Node.js samples
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    # Weekly, to pick up new buildpack and stack releases without a code change.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.sample }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sample:
+          - npm
+    defaults:
+      run:
+        working-directory: nodejs/${{ matrix.sample }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: nodejs/${{ matrix.sample }}/package.json
+      - run: npm ci
+      - run: npm test
+
+  cf:
+    name: Cloud Foundry (${{ matrix.sample }}, ${{ matrix.stack }})
+    needs: unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sample:
+          - npm
+        stack:
+          - cflinuxfs4
+          - cflinuxfs5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up CF on kind-deployment
+        uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@main
+
+      - name: Install latest Node.js buildpack release
+        id: buildpack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STACK: ${{ matrix.stack }}
+        run: |
+          version=$(gh release view --repo cloudfoundry/nodejs-buildpack --json tagName --jq .tagName)
+          asset="nodejs-buildpack-${STACK}-${version}.zip"
+          gh release download "$version" --repo cloudfoundry/nodejs-buildpack \
+            --pattern "$asset" --pattern "${asset}.SHA256SUM.txt"
+          sha256sum --check "${asset}.SHA256SUM.txt"
+          cf update-buildpack nodejs_buildpack -p "$asset" -s "$STACK"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Push and smoke test
+        run: >-
+          scripts/cf-push-smoke.sh "nodejs/${{ matrix.sample }}" "${{ matrix.stack }}"
+          "Grüße · こんにちは · 👋" "${{ steps.buildpack.outputs.version }}"

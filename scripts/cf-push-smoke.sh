@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Pushes a sample to the targeted Cloud Foundry space on one stack and checks it.
+#
+# Usage: scripts/cf-push-smoke.sh <sample-dir> <stack> <expected-text> [buildpack-version]
+#
+#   sample-dir         sample folder containing manifest.yml, e.g. nodejs/npm
+#   stack              stack to push to, e.g. cflinuxfs4
+#   expected-text      text the sample's / page must contain
+#   buildpack-version  if set, the droplet must be staged with this buildpack version
+#
+# Requires: cf (logged in and targeted), curl, jq. The app is deleted afterwards.
+set -euo pipefail
+
+if [[ $# -lt 3 ]]; then
+  sed -n '2,11p' "$0"
+  exit 2
+fi
+
+sample_dir=${1%/}
+stack=$2
+expected_text=$3
+buildpack_version=${4:-}
+buildpack_version=${buildpack_version#v}
+app="$(tr '/' '-' <<<"$sample_dir")-${stack}"
+tmp=$(mktemp -d)
+
+cleanup() {
+  status=$?
+  if [[ $status -ne 0 ]]; then
+    echo "--- recent logs of ${app} ---"
+    cf logs "$app" --recent || true
+  fi
+  cf delete "$app" -f -r || true
+  rm -rf "$tmp"
+  exit "$status"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+cf push "$app" -f "${sample_dir}/manifest.yml" -p "$sample_dir" -s "$stack"
+
+guid=$(cf app "$app" --guid)
+droplet=$(cf curl "/v3/apps/${guid}/droplets/current")
+
+actual_stack=$(jq -r '.stack' <<<"$droplet")
+[[ $actual_stack == "$stack" ]] || fail "staged on stack ${actual_stack}, expected ${stack}"
+
+if [[ -n $buildpack_version ]]; then
+  jq -e --arg v "$buildpack_version" '.buildpacks | any(.version == $v)' <<<"$droplet" >/dev/null ||
+    fail "not staged with buildpack version ${buildpack_version}: $(jq -c '.buildpacks' <<<"$droplet")"
+fi
+
+url=$(cf curl "/v3/apps/${guid}/routes" | jq -r '.resources[0].url')
+curl --silent --show-error --fail --insecure --retry 5 --retry-all-errors \
+  --dump-header "${tmp}/headers" --output "${tmp}/body" "https://${url}/"
+
+grep -qi '^content-type:.*charset=utf-8' "${tmp}/headers" || fail "response is not declared as UTF-8"
+grep -qF "$expected_text" "${tmp}/body" || fail "response does not contain: ${expected_text}"
+
+echo "OK: ${app} on ${stack} served https://${url}/"
