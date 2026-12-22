@@ -26,6 +26,8 @@ test('appInfo reads VCAP_APPLICATION and CF_INSTANCE_INDEX', () => {
 
 test('appInfo tolerates missing or invalid VCAP_APPLICATION', () => {
   assert.equal(appInfo({}).name, undefined)
+  assert.equal(appInfo({}).uris, undefined)
+  assert.equal(appInfo({ VCAP_APPLICATION: JSON.stringify({ application_uris: [] }) }).uris, undefined)
   assert.equal(appInfo({ VCAP_APPLICATION: 'not json' }).name, undefined)
 })
 
@@ -40,6 +42,7 @@ let baseUrl
 
 before(async () => {
   process.env.VCAP_APPLICATION = vcapApplication
+  delete process.env.VCAP_SERVICES
   const app = require('../server')
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))

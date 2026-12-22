@@ -9,10 +9,13 @@
 #   buildpack-version  if set, the droplet must be staged with this buildpack version
 #
 # Requires: cf (logged in and targeted), curl, jq. The app is deleted afterwards.
+#
+# Set CF_SMOKE_SKIP_SSL_VALIDATION=true to accept the app route's certificate
+# without checking it, e.g. on kind-deployment, which uses a self-signed CA.
 set -euo pipefail
 
 if [[ $# -lt 3 ]]; then
-  sed -n '2,11p' "$0"
+  sed -n '2,14p' "$0"
   exit 2
 fi
 
@@ -21,7 +24,8 @@ stack=$2
 expected_text=$3
 buildpack_version=${4:-}
 buildpack_version=${buildpack_version#v}
-app="$(tr '/' '-' <<<"$sample_dir")-${stack}"
+# <buildpack>-<sample>-<stack>, e.g. nodejs-npm-cflinuxfs4, for relative and absolute paths
+app="$(basename "$(dirname "$sample_dir")")-$(basename "$sample_dir")-${stack}"
 tmp=$(mktemp -d)
 
 cleanup() {
@@ -55,10 +59,16 @@ if [[ -n $buildpack_version ]]; then
 fi
 
 url=$(cf curl "/v3/apps/${guid}/routes" | jq -r '.resources[0].url')
-curl --silent --show-error --fail --insecure --retry 5 --retry-all-errors \
-  --dump-header "${tmp}/headers" --output "${tmp}/body" "https://${url}/"
+curl_tls=()
+if [[ ${CF_SMOKE_SKIP_SSL_VALIDATION:-false} == true ]]; then
+  curl_tls=(--insecure)
+fi
+# --write-out reports the final response only; a header dump would also keep
+# the headers of failed attempts that --retry made.
+content_type=$(curl --silent --show-error --fail "${curl_tls[@]}" --retry 5 --retry-all-errors \
+  --write-out '%{content_type}' --output "${tmp}/body" "https://${url}/")
 
-grep -qi '^content-type:.*charset=utf-8' "${tmp}/headers" || fail "response is not declared as UTF-8"
-grep -qF "$expected_text" "${tmp}/body" || fail "response does not contain: ${expected_text}"
+grep -qi 'charset=utf-8' <<<"$content_type" || fail "response is not declared as UTF-8: ${content_type}"
+grep -qF -e "$expected_text" "${tmp}/body" || fail "response does not contain: ${expected_text}"
 
 echo "OK: ${app} on ${stack} served https://${url}/"
