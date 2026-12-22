@@ -1,0 +1,17 @@
+{
+  "name": "cf-sample-nodejs-npm",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node.js sample application for the Cloud Foundry Node.js buildpack, using npm",
+  "main": "server.js",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

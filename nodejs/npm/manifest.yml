@@ -1,0 +1,8 @@
+---
+applications:
+  - name: nodejs-npm
+    memory: 256M
+    instances: 1
+    random-route: true
+    buildpacks:
+      - nodejs_buildpack
