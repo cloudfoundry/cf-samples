@@ -1,0 +1,91 @@
+name: Go samples
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    # Weekly, to pick up new buildpack and stack releases without a code change.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.sample }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sample:
+          - mod
+    defaults:
+      run:
+        working-directory: go/${{ matrix.sample }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/${{ matrix.sample }}/go.mod
+          cache: false
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - run: go test ./...
+
+  cf:
+    name: Cloud Foundry (${{ matrix.sample }}, ${{ matrix.stack }})
+    needs: unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sample:
+          - mod
+        stack:
+          - cflinuxfs4
+          - cflinuxfs5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pinned to a kind-deployment commit. The action checks out kind-deployment
+      # at `ref`, so both must name the same commit; Renovate updates them together.
+      - name: Set up CF on kind-deployment
+        uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@ba9bcad2c30d4a20f7a0415449c11876eb3320d8 # main
+        with:
+          ref: ba9bcad2c30d4a20f7a0415449c11876eb3320d8 # main
+
+      - name: Install latest Go buildpack release
+        id: buildpack
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STACK: ${{ matrix.stack }}
+        run: |
+          version=$(gh release view --repo cloudfoundry/go-buildpack --json tagName --jq .tagName)
+          asset="go-buildpack-${STACK}-${version}.zip"
+          gh release download "$version" --repo cloudfoundry/go-buildpack \
+            --pattern "$asset" --pattern "${asset}.SHA256SUM.txt"
+          sha256sum --check "${asset}.SHA256SUM.txt"
+          cf update-buildpack go_buildpack -p "$asset" -s "$STACK"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # The expected text is a UTF-8 test line the sample page shows. Its
+      # characters take 2 (ü, ß), 3 (こんにちは) and 4 (👋) bytes in UTF-8,
+      # so the check fails if staging, routing or the response encoding
+      # mangles multi-byte characters.
+      - name: Push and smoke test
+        env:
+          SAMPLE: go/${{ matrix.sample }}
+          STACK: ${{ matrix.stack }}
+          BUILDPACK_VERSION: ${{ steps.buildpack.outputs.version }}
+          # kind-deployment serves app routes with a self-signed certificate.
+          CF_SMOKE_SKIP_SSL_VALIDATION: 'true'
+        run: >-
+          scripts/cf-push-smoke.sh "$SAMPLE" "$STACK"
+          "Grüße · こんにちは · 👋" "$BUILDPACK_VERSION"
