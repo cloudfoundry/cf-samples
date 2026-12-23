@@ -10,6 +10,10 @@ The samples are owned by the Cloud Foundry Tutorials area of the Docs working gr
 
 ## Samples
 
+### Go
+
+- [mod](go/mod)
+
 ### Node.js
 
 - [npm](nodejs/npm)
