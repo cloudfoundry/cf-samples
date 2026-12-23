@@ -1,0 +1,8 @@
+---
+applications:
+  - name: go-mod
+    memory: 128M
+    instances: 1
+    random-route: true
+    buildpacks:
+      - go_buildpack
