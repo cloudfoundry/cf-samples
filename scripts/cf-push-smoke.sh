@@ -3,7 +3,8 @@
 #
 # Usage: scripts/cf-push-smoke.sh <sample-dir> <stack> <expected-text> [buildpack-version]
 #
-#   sample-dir         sample folder containing manifest.yml, e.g. nodejs/npm
+#   sample-dir         sample folder containing manifest.yml, e.g. nodejs/npm;
+#                      build it first if its README says so
 #   stack              stack to push to, e.g. cflinuxfs4
 #   expected-text      text the sample's / page must contain
 #   buildpack-version  if set, the droplet must be staged with this buildpack version
@@ -15,7 +16,7 @@
 set -euo pipefail
 
 if [[ $# -lt 3 ]]; then
-  sed -n '2,14p' "$0"
+  sed -n '2,15p' "$0"
   exit 2
 fi
 
@@ -45,7 +46,9 @@ fail() {
   exit 1
 }
 
-cf push "$app" -f "${sample_dir}/manifest.yml" -p "$sample_dir" -s "$stack"
+# Push from the sample folder, as its README describes, so that a `path` in
+# manifest.yml (e.g. a built JAR) is used.
+(cd "$sample_dir" && cf push "$app" -s "$stack")
 
 guid=$(cf app "$app" --guid)
 droplet=$(cf curl "/v3/apps/${guid}/droplets/current")

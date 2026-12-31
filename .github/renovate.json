@@ -50,6 +50,12 @@
       "matchManagers": ["npm"],
       "matchDepTypes": ["engines"],
       "automerge": false
+    },
+    {
+      "description": "Java samples: automerge minor and patch updates of Maven dependencies once the required checks pass.",
+      "matchManagers": ["maven"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
     }
   ]
 }
