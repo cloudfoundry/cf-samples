@@ -14,6 +14,10 @@ The samples are owned by the Cloud Foundry Tutorials area of the Docs working gr
 
 - [mod](go/mod)
 
+### Java
+
+- [spring-boot](java/spring-boot)
+
 ### Node.js
 
 - [npm](nodejs/npm)
@@ -23,7 +27,8 @@ The samples are owned by the Cloud Foundry Tutorials area of the Docs working gr
 There is one folder per buildpack and one sub-folder per sample, for example
 `nodejs/npm`. Each sample contains:
 
-- a `manifest.yml` that `cf push` can use without changes
+- a `manifest.yml` that `cf push` can use without changes, after the build step
+  in the sample's README if it has one
 - a `README.md` describing what it shows and how to deploy it
 - tests that run without Cloud Foundry, where the language allows it
 
