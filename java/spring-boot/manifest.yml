@@ -1,0 +1,9 @@
+---
+applications:
+  - name: java-spring-boot
+    memory: 768M
+    instances: 1
+    random-route: true
+    path: target/java-spring-boot.jar
+    buildpacks:
+      - java_buildpack
